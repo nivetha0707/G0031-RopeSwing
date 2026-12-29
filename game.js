@@ -139,6 +139,83 @@ const player = {
   invulnerableTime: 0,
 };
 
+const effects = [];
+const swingTrail = [];
+
+function spawnParticles(x, y, colors, count, speed = 120) {
+  for (let index = 0; index < count; index += 1) {
+    const angle = (Math.PI * 2 * index) / count + Math.random() * 0.35;
+    const velocity = speed * (0.55 + Math.random() * 0.45);
+    effects.push({
+      x,
+      y,
+      velocityX: Math.cos(angle) * velocity,
+      velocityY: Math.sin(angle) * velocity,
+      size: 2 + Math.random() * 4,
+      life: 0.45 + Math.random() * 0.35,
+      maxLife: 0.8,
+      color: colors[index % colors.length],
+    });
+  }
+}
+
+function updateEffects(deltaTime) {
+  for (let index = effects.length - 1; index >= 0; index -= 1) {
+    const effect = effects[index];
+    effect.life -= deltaTime;
+    effect.x += effect.velocityX * deltaTime;
+    effect.y += effect.velocityY * deltaTime;
+    effect.velocityY += 260 * deltaTime;
+    effect.velocityX *= 0.98;
+
+    if (effect.life <= 0) {
+      effects.splice(index, 1);
+    }
+  }
+}
+
+function drawEffects() {
+  for (const effect of effects) {
+    context.save();
+    context.globalAlpha = Math.max(0, effect.life / effect.maxLife);
+    context.fillStyle = effect.color;
+    context.beginPath();
+    context.arc(effect.x, effect.y, effect.size, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+}
+
+function updateSwingTrail(deltaTime) {
+  if (player.ropeAttached) {
+    swingTrail.push({
+      x: player.position.x + player.width / 2,
+      y: player.position.y + player.height / 2,
+      life: 0.28,
+    });
+  }
+
+  for (let index = swingTrail.length - 1; index >= 0; index -= 1) {
+    swingTrail[index].life -= deltaTime;
+    if (swingTrail[index].life <= 0) {
+      swingTrail.splice(index, 1);
+    }
+  }
+}
+
+function drawSwingTrail() {
+  context.save();
+  for (let index = 0; index < swingTrail.length; index += 1) {
+    const trail = swingTrail[index];
+    context.globalAlpha = trail.life / 0.28 * 0.32;
+    context.fillStyle = "#fff2b2";
+    context.beginPath();
+    context.arc(trail.x, trail.y, 5 + index * 0.05, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.restore();
+}
+
 function loadLevel(levelIndex) {
   const level = LEVELS[levelIndex];
   player.position.x = level.spawn.x;
@@ -151,6 +228,8 @@ function loadLevel(levelIndex) {
   player.ropeFeedback = 0;
   player.landingSquash = 0;
   player.invulnerableTime = 0;
+  effects.length = 0;
+  swingTrail.length = 0;
   gameState.level = levelIndex + 1;
   gameState.completedGaps.clear();
 }
@@ -263,6 +342,7 @@ function toggleRope() {
     player.ropeFeedback = 0.5;
     updateRopeStatus("Attached");
     awardPoints(SCORE.ropeAttachment);
+    spawnParticles(anchor.x, anchor.y, ["#ffd447", "#fff2b2", "#c68642"], 12, 90);
   }
 }
 
@@ -438,6 +518,13 @@ function resolvePlatformCollisions(previousBottom) {
       if (!wasGrounded) {
         player.landingSquash = 0.18;
         awardPoints(SCORE.safeLanding);
+        spawnParticles(
+          player.position.x + player.width / 2,
+          platform.y,
+          ["#f8fafc", "#c68642", "#5cb85c"],
+          10,
+          70
+        );
       }
       break;
     }
@@ -484,6 +571,13 @@ function resolveBlockerCollisions() {
 }
 
 function handleFall() {
+  spawnParticles(
+    player.position.x + player.width / 2,
+    player.position.y + player.height / 2,
+    ["#fecaca", "#b91c1c", "#ffd447"],
+    18,
+    150
+  );
   awardPoints(-SCORE.fallPenalty);
   gameState.failedAttempts += 1;
   gameState.lives -= 1;
@@ -540,6 +634,8 @@ function update(deltaTime) {
   player.ropeFeedback = Math.max(0, player.ropeFeedback - deltaTime);
   player.landingSquash = Math.max(0, player.landingSquash - deltaTime);
   player.invulnerableTime = Math.max(0, player.invulnerableTime - deltaTime);
+  updateEffects(deltaTime);
+  updateSwingTrail(deltaTime);
 
   const previousBottom = player.position.y + player.height;
   const previousCenterX = player.position.x + player.width / 2;
@@ -835,6 +931,31 @@ function drawSky() {
   context.fillRect(600, 0, 320, 250);
 }
 
+function drawTutorialHint() {
+  if (gameState.status !== "running" || !LEVELS[gameState.level - 1].training) {
+    return;
+  }
+
+  const nearest = findNearestAnchor();
+  let hint = "Move with A/D or arrow keys.";
+
+  if (nearest) {
+    hint = "Press E or Space near a glowing anchor to attach.";
+  }
+  if (player.ropeAttached) {
+    hint = "Build momentum, then press E or Space to release.";
+  }
+
+  context.save();
+  context.fillStyle = "rgba(16, 42, 67, 0.78)";
+  context.fillRect(210, 135, 540, 42);
+  context.fillStyle = "#fff2b2";
+  context.font = "700 16px system-ui";
+  context.textAlign = "center";
+  context.fillText(hint, WORLD.width / 2, 162);
+  context.restore();
+}
+
 function drawCloud(x, y, scale, alpha = 1) {
   context.save();
   context.translate(x, y);
@@ -919,6 +1040,9 @@ function render() {
   drawAnchors(LEVELS[gameState.level - 1]);
   drawBlockers();
   drawPlayer();
+  drawSwingTrail();
+  drawEffects();
+  drawTutorialHint();
 
   context.fillStyle = "#145a32";
   context.font = "700 24px system-ui";
@@ -993,6 +1117,22 @@ window.addEventListener("keydown", (event) => {
     !event.repeat
   ) {
     toggleRope();
+  }
+
+  if (
+    (event.code === "Space" || event.code === "KeyW" || event.code === "ArrowUp") &&
+    player.grounded &&
+    !event.repeat
+  ) {
+    player.velocity.y = -PHYSICS.jumpStrength;
+    player.grounded = false;
+    spawnParticles(
+      player.position.x + player.width / 2,
+      player.position.y + player.height,
+      ["#f8fafc", "#c68642"],
+      8,
+      65
+    );
   }
 });
 
