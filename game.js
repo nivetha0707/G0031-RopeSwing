@@ -99,10 +99,102 @@ function update(deltaTime) {
   gameState.elapsedTime += deltaTime;
 }
 
+function drawSky() {
+  const sky = context.createLinearGradient(0, 0, 0, WORLD.height);
+  sky.addColorStop(0, "#4fc3f7");
+  sky.addColorStop(0.55, "#87ceeb");
+  sky.addColorStop(1, "#d8f3dc");
+  context.fillStyle = sky;
+  context.fillRect(0, 0, WORLD.width, WORLD.height);
+
+  const glow = context.createRadialGradient(760, 90, 10, 760, 90, 150);
+  glow.addColorStop(0, "rgba(255, 247, 178, 0.95)");
+  glow.addColorStop(0.35, "rgba(255, 231, 122, 0.35)");
+  glow.addColorStop(1, "rgba(255, 231, 122, 0)");
+  context.fillStyle = glow;
+  context.fillRect(600, 0, 320, 250);
+}
+
+function drawCloud(x, y, scale, alpha = 1) {
+  context.save();
+  context.translate(x, y);
+  context.scale(scale, scale);
+  context.globalAlpha = alpha;
+  context.fillStyle = "#ffffff";
+  context.beginPath();
+  context.arc(0, 18, 26, 0, Math.PI * 2);
+  context.arc(34, 8, 36, 0, Math.PI * 2);
+  context.arc(78, 20, 28, 0, Math.PI * 2);
+  context.rect(0, 18, 78, 28);
+  context.fill();
+  context.restore();
+}
+
+function drawMountainLayer(offset, color, baseY, peakHeight) {
+  context.fillStyle = color;
+  context.beginPath();
+  context.moveTo(0, baseY);
+  for (let x = -240; x <= WORLD.width + 240; x += 240) {
+    const shiftedX = x - (offset % 240);
+    context.lineTo(shiftedX + 120, baseY - peakHeight);
+    context.lineTo(shiftedX + 240, baseY);
+  }
+  context.lineTo(WORLD.width, WORLD.height);
+  context.lineTo(0, WORLD.height);
+  context.closePath();
+  context.fill();
+}
+
+function drawTree(x, groundY, scale) {
+  context.save();
+  context.translate(x, groundY);
+  context.scale(scale, scale);
+  context.fillStyle = "#6f4427";
+  context.fillRect(-8, -85, 16, 85);
+
+  context.fillStyle = "#2f855a";
+  context.beginPath();
+  context.arc(0, -104, 34, 0, Math.PI * 2);
+  context.arc(-24, -82, 28, 0, Math.PI * 2);
+  context.arc(24, -82, 28, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
+function drawAtmosphere(time) {
+  context.save();
+  context.fillStyle = `rgba(255, 255, 255, ${0.06 + Math.sin(time * 0.7) * 0.02})`;
+  context.fillRect(0, 0, WORLD.width, WORLD.height);
+
+  const haze = context.createLinearGradient(0, 310, 0, WORLD.height);
+  haze.addColorStop(0, "rgba(255, 255, 255, 0)");
+  haze.addColorStop(1, "rgba(214, 255, 231, 0.28)");
+  context.fillStyle = haze;
+  context.fillRect(0, 310, WORLD.width, 230);
+  context.restore();
+}
+
+function drawBackground(time) {
+  drawSky();
+
+  const cloudOffset = (time * 12) % (WORLD.width + 160);
+  drawCloud(WORLD.width - cloudOffset + 80, 70, 1.15, 0.72);
+  drawCloud(WORLD.width - cloudOffset * 0.55 + 220, 145, 0.72, 0.58);
+  drawCloud(WORLD.width - cloudOffset * 0.35 - 60, 45, 0.48, 0.46);
+
+  drawMountainLayer(time * 5, "#78a88b", 390, 135);
+  drawMountainLayer(time * 10, "#4f8062", 440, 95);
+
+  drawTree(90 - (time * 2) % 80, 470, 0.8);
+  drawTree(250 - (time * 2) % 80, 470, 1.15);
+  drawTree(690 - (time * 2) % 80, 470, 0.9);
+  drawTree(885 - (time * 2) % 80, 470, 1.25);
+  drawAtmosphere(time);
+}
+
 function render() {
   context.clearRect(0, 0, WORLD.width, WORLD.height);
-  context.fillStyle = "#87ceeb";
-  context.fillRect(0, 0, WORLD.width, WORLD.height);
+  drawBackground(gameState.elapsedTime);
 
   context.fillStyle = "#228b22";
   for (const platform of LEVELS[gameState.level - 1].platforms) {
