@@ -1,3 +1,20 @@
+:root {
+  --sky-blue: #87ceeb;
+  --sky-blue-dark: #4fa3d1;
+  --forest-green: #228b22;
+  --forest-green-dark: #145a32;
+  --forest-green-light: #5cb85c;
+  --rope-brown: #8b5a2b;
+  --rope-brown-light: #c68642;
+  --player-highlight: #ffd447;
+  --player-highlight-light: #fff2b2;
+  --ink: #102a43;
+  --paper: #f8fafc;
+  --panel: #e8f5ec;
+  --panel-border: #83b486;
+  --shadow: rgb(16 42 67 / 28%);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -7,8 +24,8 @@ body {
   margin: 0;
   display: grid;
   place-items: center;
-  background: #101827;
-  color: #f8fafc;
+  background: linear-gradient(var(--sky-blue), var(--sky-blue-dark));
+  color: var(--ink);
   font-family: system-ui, sans-serif;
 }
 
@@ -33,7 +50,7 @@ body {
 }
 
 .eyebrow {
-  color: #38bdf8;
+  color: var(--forest-green-dark);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -42,16 +59,17 @@ body {
 
 .game-area {
   overflow: hidden;
-  border: 1px solid #334155;
+  border: 3px solid var(--forest-green-dark);
   border-radius: 0.75rem;
-  background: #172033;
-  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 35%);
+  background: var(--panel);
+  box-shadow: 0 1.5rem 4rem var(--shadow);
 }
 
 .hud-panel {
   padding: 0.75rem 1rem;
-  border-bottom: 1px solid #334155;
-  background: #111827;
+  border-bottom: 3px solid var(--forest-green);
+  background: var(--forest-green-light);
+  color: var(--ink);
 }
 
 .hud-panel dl,
@@ -69,7 +87,7 @@ body {
 
 .hud-panel dt,
 .level-info dt {
-  color: #94a3b8;
+  color: var(--forest-green-dark);
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -89,7 +107,7 @@ canvas {
   display: block;
   width: 100%;
   height: auto;
-  background: #0f172a;
+  background: var(--sky-blue);
 }
 
 .start-screen {
@@ -98,7 +116,7 @@ canvas {
   display: grid;
   place-items: center;
   padding: 1.5rem;
-  background: rgb(15 23 42 / 82%);
+  background: rgb(135 206 235 / 88%);
   text-align: center;
   backdrop-filter: blur(3px);
 }
@@ -114,7 +132,7 @@ canvas {
 
 .start-screen p {
   margin: 0.75rem 0;
-  color: #cbd5e1;
+  color: var(--ink);
 }
 
 .start-screen button {
@@ -122,17 +140,25 @@ canvas {
   padding: 0.75rem 1.25rem;
   border: 0;
   border-radius: 999px;
-  background: #38bdf8;
-  color: #082f49;
+  background: var(--player-highlight);
+  color: var(--ink);
   font: inherit;
   font-weight: 800;
   cursor: pointer;
+  box-shadow: 0 0.35rem 0 var(--rope-brown);
+}
+
+.start-screen button:hover,
+.start-screen button:focus-visible {
+  background: var(--player-highlight-light);
+  outline: 3px solid var(--rope-brown);
+  outline-offset: 3px;
 }
 
 .level-info {
   padding: 1rem;
-  border-top: 1px solid #334155;
-  background: #111827;
+  border-top: 3px solid var(--forest-green);
+  background: var(--panel);
 }
 
 .level-info h2 {
@@ -149,7 +175,7 @@ canvas {
   justify-content: space-between;
   gap: 1rem;
   padding: 1rem 0;
-  color: #94a3b8;
+  color: var(--ink);
   font-size: 0.875rem;
 }
 
