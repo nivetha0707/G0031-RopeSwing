@@ -47,28 +47,30 @@ const PHYSICS = Object.freeze({
 
 const LEVELS = Object.freeze([
   Object.freeze({
-    name: "First Swing",
-    spawn: Object.freeze({ x: 90, y: 420 }),
-    finish: Object.freeze({ x: 860, y: 410, width: 70, height: 60 }),
+    name: "Training Swing",
+    training: true,
+    timeLimit: null,
+    spawn: Object.freeze({ x: 80, y: 420 }),
+    finish: Object.freeze({ x: 820, y: 410, width: 100, height: 60 }),
     gaps: Object.freeze([
-      Object.freeze({ start: 280, end: 360, floor: 470 }),
-      Object.freeze({ start: 530, end: 610, floor: 470 }),
-      Object.freeze({ start: 730, end: 860, floor: 470 }),
+      Object.freeze({ start: 300, end: 390, floor: 470 }),
+      Object.freeze({ start: 590, end: 680, floor: 470 }),
     ]),
     platforms: Object.freeze([
-      Object.freeze({ x: 40, y: 470, width: 240, height: 30 }),
-      Object.freeze({ x: 360, y: 410, width: 170, height: 30 }),
-      Object.freeze({ x: 610, y: 450, width: 120, height: 30 }),
-      Object.freeze({ x: 860, y: 470, width: 70, height: 30 }),
+      Object.freeze({ x: 30, y: 470, width: 270, height: 30 }),
+      Object.freeze({ x: 390, y: 470, width: 200, height: 30 }),
+      Object.freeze({ x: 680, y: 470, width: 240, height: 30 }),
     ]),
     anchors: Object.freeze([
-      Object.freeze({ x: 300, y: 220 }),
-      Object.freeze({ x: 530, y: 210 }),
-      Object.freeze({ x: 730, y: 250 }),
+      Object.freeze({ x: 345, y: 245 }),
+      Object.freeze({ x: 635, y: 245 }),
     ]),
+    instructions: "Practice swinging across one gap at a time.",
   }),
   Object.freeze({
     name: "The Longer Swing",
+    training: false,
+    timeLimit: 120,
     spawn: Object.freeze({ x: 70, y: 420 }),
     finish: Object.freeze({ x: 875, y: 370, width: 55, height: 100 }),
     gaps: Object.freeze([
@@ -611,6 +613,17 @@ function drawPlatforms(level) {
     level.finish.width,
     level.finish.height
   );
+
+  if (level.training) {
+    context.fillStyle = "rgba(248, 250, 252, 0.9)";
+    context.font = "700 18px system-ui";
+    context.textAlign = "center";
+    context.fillText(
+      level.instructions,
+      WORLD.width / 2,
+      115
+    );
+  }
 }
 
 function drawSky() {
