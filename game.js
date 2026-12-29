@@ -2,6 +2,10 @@ const canvas = document.getElementById("game");
 const context = canvas.getContext("2d");
 const startScreen = document.getElementById("start-screen");
 const startButton = document.getElementById("start-button");
+const overlayEyebrow = document.getElementById("overlay-eyebrow");
+const overlayTitle = document.getElementById("start-title");
+const overlayDescription = document.getElementById("start-description");
+const overlayInstructions = startScreen.querySelector(".game-instructions");
 const ropeStatus = document.getElementById("rope-status");
 const scoreDisplay = document.getElementById("score");
 const levelDisplay = document.getElementById("level");
@@ -33,6 +37,91 @@ const gameState = {
   completedGaps: new Set(),
   failedAttempts: 0,
 };
+
+const GAME_STATES = Object.freeze({
+  READY: "ready",
+  PLAYING: "playing",
+  PAUSED: "paused",
+  LEVEL_COMPLETE: "level_complete",
+  WIN: "win",
+  GAME_OVER: "game_over",
+});
+
+function setOverlay({
+  eyebrow,
+  title,
+  description,
+  buttonLabel,
+  showInstructions = true,
+}) {
+  overlayEyebrow.textContent = eyebrow;
+  overlayTitle.textContent = title;
+  overlayDescription.textContent = description;
+  startButton.innerHTML = buttonLabel;
+  startButton.setAttribute("aria-label", buttonLabel);
+  overlayInstructions.hidden = !showInstructions;
+  startScreen.hidden = false;
+  startScreen.dataset.state = gameState.status;
+  startScreen.setAttribute("aria-hidden", "false");
+  startButton.focus();
+}
+
+function hideOverlay() {
+  startScreen.hidden = true;
+  startScreen.setAttribute("aria-hidden", "true");
+  canvas.focus();
+}
+
+function showReadyState() {
+  gameState.status = GAME_STATES.READY;
+  setOverlay({
+    eyebrow: "Welcome to",
+    title: "Rope Swing",
+    description: "Build momentum and swing across every gap.",
+    buttonLabel: "<span aria-hidden=\"true\">&#9654;</span> Play Game",
+  });
+}
+
+function showPausedState() {
+  gameState.status = GAME_STATES.PAUSED;
+  setOverlay({
+    eyebrow: "Game paused",
+    title: "Take a breath",
+    description: "Your progress is saved. Resume when you're ready.",
+    buttonLabel: "<span aria-hidden=\"true\">&#9654;</span> Resume",
+    showInstructions: false,
+  });
+}
+
+function showLevelCompleteState() {
+  gameState.status = GAME_STATES.LEVEL_COMPLETE;
+  setOverlay({
+    eyebrow: "Level complete",
+    title: "Great swing!",
+    description: "You cleared the course. Continue to the next challenge.",
+    buttonLabel: "Continue",
+  });
+}
+
+function showWinState() {
+  gameState.status = GAME_STATES.WIN;
+  setOverlay({
+    eyebrow: "Course complete",
+    title: "You win!",
+    description: `Final score: ${gameState.score}`,
+    buttonLabel: "Play Again",
+  });
+}
+
+function showGameOverState() {
+  gameState.status = GAME_STATES.GAME_OVER;
+  setOverlay({
+    eyebrow: "Out of lives",
+    title: "Game over",
+    description: `Final score: ${gameState.score}`,
+    buttonLabel: "Try Again",
+  });
+}
 
 const SCORE = Object.freeze({
   ropeAttachment: 50,
@@ -288,6 +377,35 @@ function loadLevel(levelIndex) {
   swingTrail.length = 0;
   gameState.level = levelIndex + 1;
   gameState.completedGaps.clear();
+}
+
+function startOrResumeGame() {
+  if (gameState.status === GAME_STATES.PAUSED) {
+    gameState.status = GAME_STATES.PLAYING;
+    gameState.lastTimestamp = null;
+    hideOverlay();
+    return;
+  }
+
+  if (gameState.status === GAME_STATES.LEVEL_COMPLETE) {
+    loadLevel(Math.min(gameState.level, LEVELS.length - 1));
+  } else if (
+    gameState.status === GAME_STATES.WIN ||
+    gameState.status === GAME_STATES.GAME_OVER
+  ) {
+    gameState.score = 0;
+    gameState.lives = 3;
+    gameState.elapsedTime = 0;
+    loadLevel(0);
+  }
+
+  gameState.status = GAME_STATES.PLAYING;
+  gameState.lastTimestamp = null;
+  updateScoreDisplay();
+  updateRopeStatus("Ready");
+  updateHud();
+  hideOverlay();
+  canvas.focus();
 }
 
 function getLevelAnchors() {
@@ -640,6 +758,8 @@ function handleFall() {
 
   if (gameState.lives <= 0) {
     gameState.lives = 3;
+    showGameOverState();
+    return;
   }
 
   loadLevel(gameState.level - 1);
@@ -676,13 +796,17 @@ function checkLevelCompletion() {
     bottom <= level.finish.y + level.finish.height
   ) {
     awardPoints(SCORE.levelCompletion);
-    gameState.status = "complete";
     updateRopeStatus("Complete");
+    if (gameState.level >= LEVELS.length) {
+      showWinState();
+    } else {
+      showLevelCompleteState();
+    }
   }
 }
 
 function update(deltaTime) {
-  if (gameState.status !== "running") {
+  if (gameState.status !== GAME_STATES.PLAYING) {
     return;
   }
 
@@ -989,7 +1113,7 @@ function drawSky() {
 }
 
 function drawTutorialHint() {
-  if (gameState.status !== "running" || !LEVELS[gameState.level - 1].training) {
+  if (gameState.status !== GAME_STATES.PLAYING || !LEVELS[gameState.level - 1].training) {
     return;
   }
 
@@ -1125,21 +1249,32 @@ function gameLoop(timestamp) {
 }
 
 function startGame() {
-  gameState.status = "running";
-  gameState.lastTimestamp = null;
-  loadLevel(gameState.level - 1);
-  updateScoreDisplay();
-  updateRopeStatus("Ready");
-  updateHud();
-  startScreen.hidden = true;
-  canvas.focus();
+  startOrResumeGame();
 }
 
 loadLevel(0);
 startButton.addEventListener("click", startGame);
 canvas.tabIndex = 0;
+showReadyState();
 
 window.addEventListener("keydown", (event) => {
+  if (
+    (event.code === "Enter" || event.code === "Space") &&
+    !startScreen.hidden &&
+    event.target !== startButton &&
+    !event.repeat
+  ) {
+    event.preventDefault();
+    startOrResumeGame();
+    return;
+  }
+
+  if (event.code === "Escape" && gameState.status === GAME_STATES.PLAYING) {
+    event.preventDefault();
+    showPausedState();
+    return;
+  }
+
   if (
     ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyA", "KeyD", "KeyW", "Space"].includes(
       event.code
@@ -1202,7 +1337,7 @@ window.addEventListener("keyup", (event) => {
 });
 
 canvas.addEventListener("pointerdown", (event) => {
-  if (gameState.status !== "running") {
+  if (gameState.status !== GAME_STATES.PLAYING) {
     return;
   }
 

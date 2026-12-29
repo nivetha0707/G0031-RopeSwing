@@ -51,17 +51,24 @@
           Your browser does not support the canvas element.
         </canvas>
 
-        <section class="start-screen" id="start-screen" aria-labelledby="start-title">
+        <section
+          class="start-screen"
+          id="start-screen"
+          aria-labelledby="start-title"
+          aria-describedby="start-description"
+          aria-modal="true"
+          role="dialog"
+        >
           <div class="start-screen-content">
-            <p class="eyebrow">Welcome to</p>
+            <p class="eyebrow" id="overlay-eyebrow">Welcome to</p>
             <h2 id="start-title" class="start-screen-title">Rope Swing</h2>
-            <p class="start-tagline">Build momentum and swing across every gap.</p>
+            <p class="start-tagline" id="start-description">Build momentum and swing across every gap.</p>
             <ul class="game-instructions" aria-label="Gameplay instructions">
               <li><kbd>A</kbd> / <kbd>D</kbd> or arrow keys to move</li>
               <li><kbd>Space</kbd> to grab or release the rope</li>
               <li>Reach the finish platform to complete the level</li>
             </ul>
-            <button id="start-button" class="play-button" type="button">
+            <button id="start-button" class="play-button" type="button" aria-label="Start Rope Swing">
               <span aria-hidden="true">&#9654;</span> Play Game
             </button>
           </div>
