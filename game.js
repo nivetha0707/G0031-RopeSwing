@@ -74,23 +74,28 @@ const LEVELS = Object.freeze([
     spawn: Object.freeze({ x: 70, y: 420 }),
     finish: Object.freeze({ x: 875, y: 370, width: 55, height: 100 }),
     gaps: Object.freeze([
-      Object.freeze({ start: 210, end: 290, floor: 470 }),
-      Object.freeze({ start: 400, end: 480, floor: 470 }),
-      Object.freeze({ start: 620, end: 700, floor: 470 }),
-      Object.freeze({ start: 800, end: 875, floor: 470 }),
+      Object.freeze({ start: 190, end: 300, floor: 470 }),
+      Object.freeze({ start: 395, end: 500, floor: 470 }),
+      Object.freeze({ start: 620, end: 740, floor: 470 }),
+      Object.freeze({ start: 835, end: 875, floor: 470 }),
     ]),
     platforms: Object.freeze([
-      Object.freeze({ x: 30, y: 470, width: 180, height: 30 }),
-      Object.freeze({ x: 290, y: 430, width: 110, height: 30 }),
-      Object.freeze({ x: 480, y: 390, width: 140, height: 30 }),
-      Object.freeze({ x: 700, y: 430, width: 100, height: 30 }),
+      Object.freeze({ x: 30, y: 470, width: 160, height: 30 }),
+      Object.freeze({ x: 300, y: 430, width: 95, height: 30 }),
+      Object.freeze({ x: 500, y: 390, width: 120, height: 30 }),
+      Object.freeze({ x: 740, y: 430, width: 95, height: 30 }),
       Object.freeze({ x: 875, y: 470, width: 55, height: 30 }),
     ]),
     anchors: Object.freeze([
-      Object.freeze({ x: 210, y: 190 }),
-      Object.freeze({ x: 400, y: 175 }),
-      Object.freeze({ x: 620, y: 205 }),
-      Object.freeze({ x: 800, y: 180 }),
+      Object.freeze({ baseX: 245, baseY: 185, amplitudeX: 28, speed: 1.1 }),
+      Object.freeze({ baseX: 445, baseY: 170, amplitudeX: 22, speed: 1.35 }),
+      Object.freeze({ baseX: 680, baseY: 205, amplitudeX: 32, speed: 1.2 }),
+      Object.freeze({ baseX: 805, baseY: 175, amplitudeX: 18, speed: 1.55 }),
+    ]),
+    blockers: Object.freeze([
+      Object.freeze({ baseX: 340, y: 340, width: 34, height: 34, amplitudeX: 55, speed: 1.8 }),
+      Object.freeze({ baseX: 570, y: 285, width: 28, height: 28, amplitudeX: 42, speed: 2.1 }),
+      Object.freeze({ baseX: 790, y: 350, width: 36, height: 36, amplitudeX: 48, speed: 1.65 }),
     ]),
   }),
 ]);
@@ -123,6 +128,35 @@ function loadLevel(levelIndex) {
   gameState.level = levelIndex + 1;
 }
 
+function getLevelAnchors() {
+  const level = LEVELS[gameState.level - 1];
+
+  if (level.training) {
+    return level.anchors;
+  }
+
+  return level.anchors.map((anchor, index) => ({
+    x: anchor.baseX + Math.sin(gameState.elapsedTime * anchor.speed + index) *
+      anchor.amplitudeX,
+    y: anchor.baseY,
+  }));
+}
+
+function getLevelBlockers() {
+  const level = LEVELS[gameState.level - 1];
+
+  if (!level.blockers) {
+    return [];
+  }
+
+  return level.blockers.map((blocker, index) => ({
+    ...blocker,
+    x: blocker.baseX +
+      Math.sin(gameState.elapsedTime * blocker.speed + index) *
+      blocker.amplitudeX,
+  }));
+}
+
 function findNearestAnchor() {
   const level = LEVELS[gameState.level - 1];
   const playerCenter = {
@@ -133,7 +167,7 @@ function findNearestAnchor() {
   let nearest = null;
   let nearestDistance = Infinity;
 
-  for (const anchor of level.anchors) {
+  for (const anchor of getLevelAnchors()) {
     const distance = Math.hypot(
       anchor.x - playerCenter.x,
       anchor.y - playerCenter.y
@@ -189,7 +223,7 @@ function canvasPoint(event) {
 
 function attachRopeFromPointer(point) {
   const level = LEVELS[gameState.level - 1];
-  const anchor = level.anchors.find(
+  const anchor = getLevelAnchors().find(
     (candidate) =>
       Math.hypot(candidate.x - point.x, candidate.y - point.y) <= 24
   );
@@ -345,6 +379,24 @@ function resolvePlatformCollisions(previousBottom) {
   }
 }
 
+function resolveBlockerCollisions() {
+  const playerRight = player.position.x + player.width;
+  const playerBottom = player.position.y + player.height;
+
+  for (const blocker of getLevelBlockers()) {
+    const overlaps =
+      playerRight > blocker.x &&
+      player.position.x < blocker.x + blocker.width &&
+      playerBottom > blocker.y &&
+      player.position.y < blocker.y + blocker.height;
+
+    if (overlaps) {
+      handleFall();
+      break;
+    }
+  }
+}
+
 function handleFall() {
   gameState.lives -= 1;
 
@@ -379,6 +431,7 @@ function update(deltaTime) {
   applySwingMovement(deltaTime);
   applyRopeConstraint();
   resolvePlatformCollisions(previousBottom);
+  resolveBlockerCollisions();
 }
 
 function getPlayerPose() {
@@ -555,7 +608,20 @@ function drawAnchor(anchor, index) {
 }
 
 function drawAnchors(level) {
-  level.anchors.forEach(drawAnchor);
+  getLevelAnchors().forEach(drawAnchor);
+}
+
+function drawBlockers() {
+  for (const blocker of getLevelBlockers()) {
+    context.save();
+    context.fillStyle = "#b91c1c";
+    context.shadowColor = "#fecaca";
+    context.shadowBlur = 12;
+    context.fillRect(blocker.x, blocker.y, blocker.width, blocker.height);
+    context.fillStyle = "#fecaca";
+    context.fillRect(blocker.x + 6, blocker.y + 6, blocker.width - 12, 6);
+    context.restore();
+  }
 }
 
 function drawPlayer() {
@@ -724,6 +790,7 @@ function render() {
   drawBackground(gameState.elapsedTime);
   drawPlatforms(LEVELS[gameState.level - 1]);
   drawAnchors(LEVELS[gameState.level - 1]);
+  drawBlockers();
   drawPlayer();
 
   context.fillStyle = "#145a32";
