@@ -26,6 +26,8 @@ const PHYSICS = Object.freeze({
   gravity: 1350,
   jumpStrength: 520,
   ropeLength: 180,
+  ropeDamping: 0.999,
+  ropeSwingAcceleration: 220,
   horizontalAcceleration: 1500,
   horizontalDrag: 900,
   maxHorizontalSpeed: 280,
@@ -148,6 +150,57 @@ function toggleRope() {
   }
 }
 
+function applyRopeConstraint() {
+  if (!player.ropeAttached || !player.anchor) {
+    return;
+  }
+
+  const centerX = player.position.x + player.width / 2;
+  const centerY = player.position.y + player.height / 2;
+  let offsetX = centerX - player.anchor.x;
+  let offsetY = centerY - player.anchor.y;
+  let distance = Math.hypot(offsetX, offsetY);
+
+  if (distance === 0) {
+    offsetX = 1;
+    offsetY = 0;
+    distance = 1;
+  }
+
+  const constraint = PHYSICS.ropeLength;
+  const directionX = offsetX / distance;
+  const directionY = offsetY / distance;
+  const radialVelocity =
+    player.velocity.x * directionX + player.velocity.y * directionY;
+
+  if (radialVelocity > 0) {
+    player.velocity.x -= radialVelocity * directionX;
+    player.velocity.y -= radialVelocity * directionY;
+  }
+
+  if (distance > constraint) {
+    const excess = distance - constraint;
+    player.position.x -= directionX * excess;
+    player.position.y -= directionY * excess;
+  }
+
+  player.grounded = false;
+}
+
+function applySwingMovement(deltaTime) {
+  if (!player.ropeAttached) {
+    return;
+  }
+
+  const movingLeft = pressedKeys.has("ArrowLeft") || pressedKeys.has("KeyA");
+  const movingRight = pressedKeys.has("ArrowRight") || pressedKeys.has("KeyD");
+  const input = Number(movingRight) - Number(movingLeft);
+
+  if (input !== 0) {
+    player.velocity.x += input * PHYSICS.ropeSwingAcceleration * deltaTime;
+  }
+}
+
 function resolvePlatformCollisions(previousBottom) {
   const level = LEVELS[gameState.level - 1];
   const playerBottom = player.position.y + player.height;
@@ -216,6 +269,9 @@ function update(deltaTime) {
   player.position.x += player.velocity.x * deltaTime;
   player.velocity.y += PHYSICS.gravity * deltaTime;
   player.position.y += player.velocity.y * deltaTime;
+
+  applySwingMovement(deltaTime);
+  applyRopeConstraint();
   resolvePlatformCollisions(previousBottom);
 }
 
