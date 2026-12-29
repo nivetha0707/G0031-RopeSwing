@@ -93,6 +93,7 @@ const player = {
   grounded: false,
   facing: 1,
   ropeAttached: false,
+  anchor: null,
   animationTime: 0,
 };
 
@@ -104,7 +105,47 @@ function loadLevel(levelIndex) {
   player.velocity.y = 0;
   player.grounded = false;
   player.ropeAttached = false;
+  player.anchor = null;
   gameState.level = levelIndex + 1;
+}
+
+function findNearestAnchor() {
+  const level = LEVELS[gameState.level - 1];
+  const playerCenter = {
+    x: player.position.x + player.width / 2,
+    y: player.position.y + player.height / 2,
+  };
+
+  let nearest = null;
+  let nearestDistance = Infinity;
+
+  for (const anchor of level.anchors) {
+    const distance = Math.hypot(
+      anchor.x - playerCenter.x,
+      anchor.y - playerCenter.y
+    );
+
+    if (distance <= PHYSICS.ropeLength && distance < nearestDistance) {
+      nearest = anchor;
+      nearestDistance = distance;
+    }
+  }
+
+  return nearest;
+}
+
+function toggleRope() {
+  if (player.ropeAttached) {
+    player.ropeAttached = false;
+    player.anchor = null;
+    return;
+  }
+
+  const anchor = findNearestAnchor();
+  if (anchor) {
+    player.anchor = anchor;
+    player.ropeAttached = true;
+  }
 }
 
 function resolvePlatformCollisions(previousBottom) {
@@ -264,7 +305,7 @@ function drawPlayerBody(pose) {
 }
 
 function drawRopeIndicator() {
-  if (!player.ropeAttached) {
+  if (!player.ropeAttached || !player.anchor) {
     return;
   }
 
@@ -275,11 +316,60 @@ function drawRopeIndicator() {
     player.position.x + player.width / 2,
     player.position.y + player.height / 2
   );
-  context.lineTo(
-    player.position.x + player.width / 2 + player.facing * 55,
-    player.position.y - 45
-  );
+  context.lineTo(player.anchor.x, player.anchor.y);
   context.stroke();
+}
+
+function drawAnchor(anchor, index) {
+  const isActive = player.anchor === anchor;
+  const playerCenterX = player.position.x + player.width / 2;
+  const playerCenterY = player.position.y + player.height / 2;
+  const inRange =
+    Math.hypot(anchor.x - playerCenterX, anchor.y - playerCenterY) <=
+    PHYSICS.ropeLength;
+  const pulse = 1 + Math.sin(gameState.elapsedTime * 4 + index) * 0.08;
+
+  context.save();
+  context.translate(anchor.x, anchor.y);
+  context.scale(pulse, pulse);
+
+  if (isActive || inRange) {
+    context.fillStyle = isActive
+      ? "rgba(255, 212, 71, 0.38)"
+      : "rgba(255, 242, 178, 0.22)";
+    context.beginPath();
+    context.arc(0, 0, isActive ? 24 : 18, 0, Math.PI * 2);
+    context.fill();
+  }
+
+  context.fillStyle = isActive ? "#ffd447" : "#8b5a2b";
+  context.strokeStyle = isActive ? "#145a32" : "#f8fafc";
+  context.lineWidth = isActive ? 4 : 2;
+  context.shadowColor = isActive ? "#ffd447" : "#fff2b2";
+  context.shadowBlur = isActive ? 18 : inRange ? 10 : 0;
+  context.beginPath();
+  context.arc(0, 0, isActive ? 11 : 8, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+
+  context.fillStyle = "#145a32";
+  context.beginPath();
+  context.arc(0, 0, 3.5, 0, Math.PI * 2);
+  context.fill();
+
+  context.strokeStyle = "rgba(248, 250, 252, 0.8)";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(-14, 0);
+  context.lineTo(-22, 0);
+  context.moveTo(14, 0);
+  context.lineTo(22, 0);
+  context.stroke();
+  context.restore();
+}
+
+function drawAnchors(level) {
+  level.anchors.forEach(drawAnchor);
 }
 
 function drawPlayer() {
@@ -436,6 +526,7 @@ function render() {
   context.clearRect(0, 0, WORLD.width, WORLD.height);
   drawBackground(gameState.elapsedTime);
   drawPlatforms(LEVELS[gameState.level - 1]);
+  drawAnchors(LEVELS[gameState.level - 1]);
   drawPlayer();
 
   context.fillStyle = "#145a32";
@@ -484,7 +575,7 @@ window.addEventListener("keydown", (event) => {
   pressedKeys.add(event.code);
 
   if (event.code === "Space" && !event.repeat) {
-    player.ropeAttached = !player.ropeAttached;
+    toggleRope();
   }
 
   if (
