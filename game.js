@@ -2,6 +2,7 @@ const canvas = document.getElementById("game");
 const context = canvas.getContext("2d");
 const startScreen = document.getElementById("start-screen");
 const startButton = document.getElementById("start-button");
+const pressedKeys = new Set();
 
 const WORLD = Object.freeze({
   width: 960,
@@ -90,6 +91,9 @@ const player = {
   position: { x: 0, y: 0 },
   velocity: { x: 0, y: 0 },
   grounded: false,
+  facing: 1,
+  ropeAttached: false,
+  animationTime: 0,
 };
 
 function loadLevel(levelIndex) {
@@ -99,6 +103,7 @@ function loadLevel(levelIndex) {
   player.velocity.x = 0;
   player.velocity.y = 0;
   player.grounded = false;
+  player.ropeAttached = false;
   gameState.level = levelIndex + 1;
 }
 
@@ -153,10 +158,134 @@ function update(deltaTime) {
   }
 
   gameState.elapsedTime += deltaTime;
+  player.animationTime += deltaTime;
+
+  const movingLeft = pressedKeys.has("ArrowLeft") || pressedKeys.has("KeyA");
+  const movingRight = pressedKeys.has("ArrowRight") || pressedKeys.has("KeyD");
+  const direction = Number(movingRight) - Number(movingLeft);
+
+  if (direction !== 0) {
+    player.facing = direction;
+    player.velocity.x = direction * PHYSICS.maxHorizontalSpeed;
+  } else {
+    player.velocity.x = 0;
+  }
+
   const previousBottom = player.position.y + player.height;
+  player.position.x += player.velocity.x * deltaTime;
   player.velocity.y += PHYSICS.gravity * deltaTime;
   player.position.y += player.velocity.y * deltaTime;
   resolvePlatformCollisions(previousBottom);
+}
+
+function getPlayerPose() {
+  if (player.ropeAttached) {
+    return "swinging";
+  }
+
+  if (!player.grounded) {
+    return "jumping";
+  }
+
+  return Math.abs(player.velocity.x) > 20 ? "running" : "idle";
+}
+
+function drawPlayerBody(pose) {
+  const time = player.animationTime;
+  const runCycle = Math.sin(time * 12);
+  const idleBob = Math.sin(time * 3) * 1.5;
+  const isSwinging = pose === "swinging";
+  const isJumping = pose === "jumping";
+  const isRunning = pose === "running";
+  const legSwing = isRunning ? runCycle * 8 : isSwinging ? 7 : 0;
+  const armSwing = isRunning ? -runCycle * 5 : isSwinging ? 12 : 0;
+
+  context.save();
+  context.translate(
+    player.position.x + player.width / 2,
+    player.position.y + player.height / 2 + (pose === "idle" ? idleBob : 0)
+  );
+  context.scale(player.facing, 1);
+  context.lineCap = "round";
+  context.lineJoin = "round";
+
+  context.strokeStyle = "#145a32";
+  context.lineWidth = 5;
+  context.beginPath();
+  context.moveTo(-7, 8);
+  context.lineTo(-7 - legSwing, 19);
+  context.moveTo(7, 8);
+  context.lineTo(7 + legSwing, 19);
+  context.stroke();
+
+  context.strokeStyle = "#8b5a2b";
+  context.lineWidth = 7;
+  context.beginPath();
+  context.moveTo(-8, -5);
+  context.lineTo(-15 - armSwing, 6);
+  context.moveTo(8, -5);
+  context.lineTo(15 + armSwing, 6);
+  context.stroke();
+
+  context.fillStyle = "#ffd447";
+  context.beginPath();
+  context.roundRect(-12, -10, 24, 22, 6);
+  context.fill();
+
+  context.fillStyle = "#f2c078";
+  context.beginPath();
+  context.arc(0, -19, 11, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "#145a32";
+  context.beginPath();
+  context.arc(-4, -20, 1.5, 0, Math.PI * 2);
+  context.arc(4, -20, 1.5, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "#228b22";
+  context.beginPath();
+  context.arc(0, -23, 11, Math.PI, Math.PI * 2);
+  context.fill();
+  context.fillRect(-11, -24, 22, 5);
+
+  if (isJumping) {
+    context.strokeStyle = "#fff2b2";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(-18, 12);
+    context.lineTo(-26, 18);
+    context.moveTo(18, 12);
+    context.lineTo(26, 18);
+    context.stroke();
+  }
+
+  context.restore();
+}
+
+function drawRopeIndicator() {
+  if (!player.ropeAttached) {
+    return;
+  }
+
+  context.strokeStyle = "#8b5a2b";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(
+    player.position.x + player.width / 2,
+    player.position.y + player.height / 2
+  );
+  context.lineTo(
+    player.position.x + player.width / 2 + player.facing * 55,
+    player.position.y - 45
+  );
+  context.stroke();
+}
+
+function drawPlayer() {
+  const pose = getPlayerPose();
+  drawRopeIndicator();
+  drawPlayerBody(pose);
 }
 
 function drawGap(gap) {
@@ -307,17 +436,7 @@ function render() {
   context.clearRect(0, 0, WORLD.width, WORLD.height);
   drawBackground(gameState.elapsedTime);
   drawPlatforms(LEVELS[gameState.level - 1]);
-
-  context.fillStyle = "#ffd447";
-  context.beginPath();
-  context.arc(
-    player.position.x + player.width / 2,
-    player.position.y + player.height / 2,
-    18,
-    0,
-    Math.PI * 2
-  );
-  context.fill();
+  drawPlayer();
 
   context.fillStyle = "#145a32";
   context.font = "700 24px system-ui";
@@ -352,4 +471,34 @@ function startGame() {
 loadLevel(0);
 startButton.addEventListener("click", startGame);
 canvas.tabIndex = 0;
+
+window.addEventListener("keydown", (event) => {
+  if (
+    ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyA", "KeyD", "Space"].includes(
+      event.code
+    )
+  ) {
+    event.preventDefault();
+  }
+
+  pressedKeys.add(event.code);
+
+  if (event.code === "Space" && !event.repeat) {
+    player.ropeAttached = !player.ropeAttached;
+  }
+
+  if (
+    (event.code === "ArrowUp" || event.code === "KeyW") &&
+    player.grounded &&
+    !event.repeat
+  ) {
+    player.velocity.y = -PHYSICS.jumpStrength;
+    player.grounded = false;
+  }
+});
+
+window.addEventListener("keyup", (event) => {
+  pressedKeys.delete(event.code);
+});
+
 requestAnimationFrame(gameLoop);
