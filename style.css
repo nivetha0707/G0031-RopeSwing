@@ -207,6 +207,10 @@ canvas {
   backdrop-filter: blur(3px);
 }
 
+.start-screen[hidden] {
+  display: none;
+}
+
 .start-screen-content {
   max-width: 34rem;
 }
