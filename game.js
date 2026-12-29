@@ -2,6 +2,7 @@ const canvas = document.getElementById("game");
 const context = canvas.getContext("2d");
 const startScreen = document.getElementById("start-screen");
 const startButton = document.getElementById("start-button");
+const restartButton = document.getElementById("restart-button");
 const overlayEyebrow = document.getElementById("overlay-eyebrow");
 const overlayTitle = document.getElementById("start-title");
 const overlayDescription = document.getElementById("start-description");
@@ -401,6 +402,22 @@ function startOrResumeGame() {
 
   gameState.status = GAME_STATES.PLAYING;
   gameState.lastTimestamp = null;
+  updateScoreDisplay();
+  updateRopeStatus("Ready");
+  updateHud();
+  hideOverlay();
+  canvas.focus();
+}
+
+function restartGame() {
+  gameState.status = GAME_STATES.PLAYING;
+  gameState.score = 0;
+  gameState.lives = 3;
+  gameState.elapsedTime = 0;
+  gameState.failedAttempts = 0;
+  gameState.lastTimestamp = null;
+  gameState.completedGaps.clear();
+  loadLevel(0);
   updateScoreDisplay();
   updateRopeStatus("Ready");
   updateHud();
@@ -1254,6 +1271,7 @@ function startGame() {
 
 loadLevel(0);
 startButton.addEventListener("click", startGame);
+restartButton.addEventListener("click", restartGame);
 canvas.tabIndex = 0;
 showReadyState();
 
@@ -1285,10 +1303,13 @@ window.addEventListener("keydown", (event) => {
 
   pressedKeys.add(event.code);
 
-  if ((event.code === "KeyR" || event.code === "Escape") && !event.repeat) {
-    if (player.ropeAttached) {
-      toggleRope();
-    }
+  if (event.code === "KeyR" && !event.repeat) {
+    restartGame();
+    return;
+  }
+
+  if (event.code === "Escape" && player.ropeAttached) {
+    toggleRope();
   }
 
   if (
