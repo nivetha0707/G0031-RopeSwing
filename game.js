@@ -104,6 +104,7 @@ const player = {
   anchor: null,
   animationTime: 0,
   ropeFeedback: 0,
+  landingSquash: 0,
 };
 
 function loadLevel(levelIndex) {
@@ -116,6 +117,7 @@ function loadLevel(levelIndex) {
   player.ropeAttached = false;
   player.anchor = null;
   player.ropeFeedback = 0;
+  player.landingSquash = 0;
   gameState.level = levelIndex + 1;
 }
 
@@ -146,8 +148,14 @@ function findNearestAnchor() {
 
 function toggleRope() {
   if (player.ropeAttached) {
+    const releaseVelocity = {
+      x: player.velocity.x,
+      y: player.velocity.y,
+    };
     player.ropeAttached = false;
     player.anchor = null;
+    player.velocity.x = releaseVelocity.x * 1.08;
+    player.velocity.y = Math.min(releaseVelocity.y - 45, -30);
     player.ropeFeedback = 0.35;
     updateRopeStatus("Released");
     return;
@@ -157,6 +165,7 @@ function toggleRope() {
   if (anchor) {
     player.anchor = anchor;
     player.ropeAttached = true;
+    player.velocity.y *= 0.92;
     player.ropeFeedback = 0.5;
     updateRopeStatus("Attached");
   }
@@ -292,6 +301,7 @@ function resolvePlatformCollisions(previousBottom) {
   const level = LEVELS[gameState.level - 1];
   const playerBottom = player.position.y + player.height;
   const playerRight = player.position.x + player.width;
+  const wasGrounded = player.grounded;
 
   player.grounded = false;
 
@@ -308,6 +318,9 @@ function resolvePlatformCollisions(previousBottom) {
       player.position.y = platform.y - player.height;
       player.velocity.y = 0;
       player.grounded = true;
+      if (!wasGrounded) {
+        player.landingSquash = 0.18;
+      }
       break;
     }
   }
@@ -326,11 +339,19 @@ function resolvePlatformCollisions(previousBottom) {
   }
 
   if (playerBottom > PHYSICS.collisionBounds.bottom) {
-    player.position.y =
-      PHYSICS.collisionBounds.bottom - player.height;
-    player.velocity.y = 0;
-    player.grounded = true;
+    handleFall();
   }
+}
+
+function handleFall() {
+  gameState.lives -= 1;
+
+  if (gameState.lives <= 0) {
+    gameState.lives = 3;
+  }
+
+  loadLevel(gameState.level - 1);
+  updateRopeStatus("Ready");
 }
 
 function update(deltaTime) {
@@ -341,6 +362,7 @@ function update(deltaTime) {
   gameState.elapsedTime += deltaTime;
   player.animationTime += deltaTime;
   player.ropeFeedback = Math.max(0, player.ropeFeedback - deltaTime);
+  player.landingSquash = Math.max(0, player.landingSquash - deltaTime);
 
   const previousBottom = player.position.y + player.height;
   if (!player.ropeAttached) {
@@ -384,6 +406,10 @@ function drawPlayerBody(pose) {
     player.position.x + player.width / 2,
     player.position.y + player.height / 2 + (pose === "idle" ? idleBob : 0)
   );
+  if (player.landingSquash > 0) {
+    const squash = 1 - player.landingSquash * 0.45;
+    context.scale(1 / squash, squash);
+  }
   context.scale(player.facing, 1);
   context.lineCap = "round";
   context.lineJoin = "round";
@@ -745,6 +771,14 @@ window.addEventListener("keydown", (event) => {
   ) {
     player.velocity.y = -PHYSICS.jumpStrength;
     player.grounded = false;
+  }
+
+  if (
+    event.code === "Space" &&
+    player.ropeAttached &&
+    !event.repeat
+  ) {
+    toggleRope();
   }
 
   if (
