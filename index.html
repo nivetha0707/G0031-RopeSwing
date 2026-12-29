@@ -9,10 +9,66 @@
 </head>
 <body>
   <main class="game-shell">
-    <h1>Rope Swing</h1>
-    <canvas id="game" width="960" height="540" aria-label="Rope Swing game canvas">
-      Your browser does not support the canvas element.
-    </canvas>
+    <header class="game-header">
+      <p class="eyebrow">2D Platformer</p>
+      <h1>Rope Swing</h1>
+      <p>Build momentum, swing across gaps, and reach the finish.</p>
+    </header>
+
+    <section class="game-area" aria-labelledby="game-title">
+      <h2 id="game-title" class="visually-hidden">Rope Swing game</h2>
+
+      <aside class="hud-panel" aria-label="Game status">
+        <dl>
+          <div>
+            <dt>Score</dt>
+            <dd id="score">0000</dd>
+          </div>
+          <div>
+            <dt>Time</dt>
+            <dd id="timer">00:00</dd>
+          </div>
+          <div>
+            <dt>Lives</dt>
+            <dd id="lives">3</dd>
+          </div>
+        </dl>
+      </aside>
+
+      <div class="canvas-container">
+        <canvas id="game" width="960" height="540" aria-label="Rope Swing game canvas">
+          Your browser does not support the canvas element.
+        </canvas>
+
+        <section class="start-screen" id="start-screen" aria-labelledby="start-title">
+          <div class="start-screen-content">
+            <p class="eyebrow">Ready to swing?</p>
+            <h2 id="start-title">Reach the next platform</h2>
+            <p>Use the arrow keys or A/D to move and press Space to use your rope.</p>
+            <button id="start-button" type="button">Start Game</button>
+          </div>
+        </section>
+      </div>
+
+      <section class="level-info" aria-labelledby="level-title">
+        <h2 id="level-title">Level 1 - First Swing</h2>
+        <dl>
+          <div>
+            <dt>Objective</dt>
+            <dd>Cross the gap and reach the finish platform.</dd>
+          </div>
+          <div>
+            <dt>Difficulty</dt>
+            <dd>Easy</dd>
+          </div>
+        </dl>
+      </section>
+    </section>
+
+    <footer class="game-footer">
+      <p>Rope Swing &copy; 2026</p>
+      <p>Move: Arrow keys / A-D &middot; Swing: Space</p>
+    </footer>
   </main>
   <script src="game.js"></script>
 </body>
