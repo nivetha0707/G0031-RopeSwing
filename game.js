@@ -2,6 +2,7 @@ const canvas = document.getElementById("game");
 const context = canvas.getContext("2d");
 const startScreen = document.getElementById("start-screen");
 const startButton = document.getElementById("start-button");
+const ropeStatus = document.getElementById("rope-status");
 const pressedKeys = new Set();
 
 const WORLD = Object.freeze({
@@ -97,6 +98,7 @@ const player = {
   ropeAttached: false,
   anchor: null,
   animationTime: 0,
+  ropeFeedback: 0,
 };
 
 function loadLevel(levelIndex) {
@@ -108,6 +110,7 @@ function loadLevel(levelIndex) {
   player.grounded = false;
   player.ropeAttached = false;
   player.anchor = null;
+  player.ropeFeedback = 0;
   gameState.level = levelIndex + 1;
 }
 
@@ -140,6 +143,8 @@ function toggleRope() {
   if (player.ropeAttached) {
     player.ropeAttached = false;
     player.anchor = null;
+    player.ropeFeedback = 0.35;
+    updateRopeStatus("Released");
     return;
   }
 
@@ -147,7 +152,56 @@ function toggleRope() {
   if (anchor) {
     player.anchor = anchor;
     player.ropeAttached = true;
+    player.ropeFeedback = 0.5;
+    updateRopeStatus("Attached");
   }
+}
+
+function updateRopeStatus(label) {
+  if (ropeStatus) {
+    ropeStatus.innerHTML = `<span class="status-dot"></span>${label}`;
+  }
+}
+
+function canvasPoint(event) {
+  const bounds = canvas.getBoundingClientRect();
+  return {
+    x: (event.clientX - bounds.left) * (WORLD.width / bounds.width),
+    y: (event.clientY - bounds.top) * (WORLD.height / bounds.height),
+  };
+}
+
+function attachRopeFromPointer(point) {
+  const level = LEVELS[gameState.level - 1];
+  const anchor = level.anchors.find(
+    (candidate) =>
+      Math.hypot(candidate.x - point.x, candidate.y - point.y) <= 24
+  );
+
+  if (!anchor) {
+    toggleRope();
+    return;
+  }
+
+  const playerCenter = {
+    x: player.position.x + player.width / 2,
+    y: player.position.y + player.height / 2,
+  };
+  const distance = Math.hypot(
+    anchor.x - playerCenter.x,
+    anchor.y - playerCenter.y
+  );
+
+  if (distance > PHYSICS.ropeLength) {
+    updateRopeStatus("Out of range");
+    player.ropeFeedback = 0.25;
+    return;
+  }
+
+  player.anchor = anchor;
+  player.ropeAttached = true;
+  player.ropeFeedback = 0.5;
+  updateRopeStatus("Attached");
 }
 
 function applyRopeConstraint() {
@@ -253,6 +307,7 @@ function update(deltaTime) {
 
   gameState.elapsedTime += deltaTime;
   player.animationTime += deltaTime;
+  player.ropeFeedback = Math.max(0, player.ropeFeedback - deltaTime);
 
   const movingLeft = pressedKeys.has("ArrowLeft") || pressedKeys.has("KeyA");
   const movingRight = pressedKeys.has("ArrowRight") || pressedKeys.has("KeyD");
@@ -365,15 +420,35 @@ function drawRopeIndicator() {
     return;
   }
 
+  const playerCenterX = player.position.x + player.width / 2;
+  const playerCenterY = player.position.y + player.height / 2;
+  const distance = Math.hypot(
+    player.anchor.x - playerCenterX,
+    player.anchor.y - playerCenterY
+  );
+  const tension = Math.min(1, distance / PHYSICS.ropeLength);
+
   context.strokeStyle = "#8b5a2b";
-  context.lineWidth = 3;
+  context.lineWidth = 2 + tension * 3;
+  context.shadowColor = tension > 0.85 ? "#ffd447" : "#8b5a2b";
+  context.shadowBlur = 6 + tension * 10;
   context.beginPath();
   context.moveTo(
-    player.position.x + player.width / 2,
-    player.position.y + player.height / 2
+    playerCenterX,
+    playerCenterY
   );
   context.lineTo(player.anchor.x, player.anchor.y);
   context.stroke();
+  context.shadowBlur = 0;
+
+  if (player.ropeFeedback > 0) {
+    context.strokeStyle = `rgba(255, 212, 71, ${player.ropeFeedback * 2})`;
+    context.lineWidth = 6;
+    context.beginPath();
+    context.moveTo(playerCenterX, playerCenterY);
+    context.lineTo(player.anchor.x, player.anchor.y);
+    context.stroke();
+  }
 }
 
 function drawAnchor(anchor, index) {
@@ -634,6 +709,12 @@ window.addEventListener("keydown", (event) => {
     toggleRope();
   }
 
+  if ((event.code === "KeyR" || event.code === "Escape") && !event.repeat) {
+    if (player.ropeAttached) {
+      toggleRope();
+    }
+  }
+
   if (
     (event.code === "ArrowUp" || event.code === "KeyW") &&
     player.grounded &&
@@ -646,6 +727,14 @@ window.addEventListener("keydown", (event) => {
 
 window.addEventListener("keyup", (event) => {
   pressedKeys.delete(event.code);
+});
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (gameState.status !== "running") {
+    return;
+  }
+
+  attachRopeFromPointer(canvasPoint(event));
 });
 
 requestAnimationFrame(gameLoop);
