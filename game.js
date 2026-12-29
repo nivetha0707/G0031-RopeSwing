@@ -117,9 +117,9 @@ const LEVELS = Object.freeze([
       Object.freeze({ baseX: 805, baseY: 175, amplitudeX: 18, speed: 1.55 }),
     ]),
     blockers: Object.freeze([
-      Object.freeze({ baseX: 340, y: 340, width: 34, height: 34, amplitudeX: 55, speed: 1.8 }),
-      Object.freeze({ baseX: 570, y: 285, width: 28, height: 28, amplitudeX: 42, speed: 2.1 }),
-      Object.freeze({ baseX: 790, y: 350, width: 36, height: 36, amplitudeX: 48, speed: 1.65 }),
+      Object.freeze({ baseX: 340, y: 340, width: 34, height: 34, amplitudeX: 55, speed: 1.8, pattern: "horizontal" }),
+      Object.freeze({ baseX: 570, y: 285, width: 28, height: 28, amplitudeX: 42, amplitudeY: 38, speed: 2.1, pattern: "vertical" }),
+      Object.freeze({ baseX: 790, y: 350, width: 36, height: 36, amplitudeX: 48, amplitudeY: 24, speed: 1.65, pattern: "figure-eight" }),
     ]),
   }),
 ]);
@@ -136,6 +136,7 @@ const player = {
   animationTime: 0,
   ropeFeedback: 0,
   landingSquash: 0,
+  invulnerableTime: 0,
 };
 
 function loadLevel(levelIndex) {
@@ -149,6 +150,7 @@ function loadLevel(levelIndex) {
   player.anchor = null;
   player.ropeFeedback = 0;
   player.landingSquash = 0;
+  player.invulnerableTime = 0;
   gameState.level = levelIndex + 1;
   gameState.completedGaps.clear();
 }
@@ -174,12 +176,23 @@ function getLevelBlockers() {
     return [];
   }
 
-  return level.blockers.map((blocker, index) => ({
-    ...blocker,
-    x: blocker.baseX +
-      Math.sin(gameState.elapsedTime * blocker.speed + index) *
-      blocker.amplitudeX,
-  }));
+  return level.blockers.map((blocker, index) => {
+    const phase = gameState.elapsedTime * blocker.speed + index;
+    const pattern = blocker.pattern || "horizontal";
+    const horizontalOffset = Math.sin(phase) * blocker.amplitudeX;
+    const verticalOffset =
+      pattern === "vertical"
+        ? Math.sin(phase) * (blocker.amplitudeY || 45)
+        : pattern === "figure-eight"
+          ? Math.sin(phase * 2) * (blocker.amplitudeY || 28)
+          : 0;
+
+    return {
+      ...blocker,
+      x: blocker.baseX + horizontalOffset,
+      y: blocker.y + verticalOffset,
+    };
+  });
 }
 
 function findNearestAnchor() {
@@ -225,6 +238,25 @@ function toggleRope() {
 
   const anchor = findNearestAnchor();
   if (anchor) {
+    const blockedByObstacle = getLevelBlockers().some((blocker) => {
+      const playerCenter = {
+        x: player.position.x + player.width / 2,
+        y: player.position.y + player.height / 2,
+      };
+
+      return lineIntersectsRect(
+        playerCenter,
+        anchor,
+        blocker
+      );
+    });
+
+    if (blockedByObstacle) {
+      updateRopeStatus("Blocked");
+      awardPoints(-SCORE.failedAttemptPenalty);
+      return;
+    }
+
     player.anchor = anchor;
     player.ropeAttached = true;
     player.velocity.y *= 0.92;
@@ -232,6 +264,26 @@ function toggleRope() {
     updateRopeStatus("Attached");
     awardPoints(SCORE.ropeAttachment);
   }
+}
+
+function lineIntersectsRect(start, end, rect) {
+  const steps = 12;
+  for (let step = 1; step < steps; step += 1) {
+    const t = step / steps;
+    const x = start.x + (end.x - start.x) * t;
+    const y = start.y + (end.y - start.y) * t;
+
+    if (
+      x >= rect.x &&
+      x <= rect.x + rect.width &&
+      y >= rect.y &&
+      y <= rect.y + rect.height
+    ) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 function updateRopeStatus(label) {
@@ -410,6 +462,10 @@ function resolvePlatformCollisions(previousBottom) {
 }
 
 function resolveBlockerCollisions() {
+  if (player.invulnerableTime > 0) {
+    return;
+  }
+
   const playerRight = player.position.x + player.width;
   const playerBottom = player.position.y + player.height;
 
@@ -437,6 +493,7 @@ function handleFall() {
   }
 
   loadLevel(gameState.level - 1);
+  player.invulnerableTime = 0.75;
   updateRopeStatus("Ready");
 }
 
@@ -482,6 +539,7 @@ function update(deltaTime) {
   player.animationTime += deltaTime;
   player.ropeFeedback = Math.max(0, player.ropeFeedback - deltaTime);
   player.landingSquash = Math.max(0, player.landingSquash - deltaTime);
+  player.invulnerableTime = Math.max(0, player.invulnerableTime - deltaTime);
 
   const previousBottom = player.position.y + player.height;
   const previousCenterX = player.position.x + player.width / 2;
@@ -682,6 +740,7 @@ function drawAnchors(level) {
 function drawBlockers() {
   for (const blocker of getLevelBlockers()) {
     context.save();
+    context.globalAlpha = player.invulnerableTime > 0 ? 0.55 : 1;
     context.fillStyle = "#b91c1c";
     context.shadowColor = "#fecaca";
     context.shadowBlur = 12;
