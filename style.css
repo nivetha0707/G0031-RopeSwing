@@ -193,7 +193,16 @@ canvas {
   display: block;
   width: 100%;
   height: auto;
+  aspect-ratio: 16 / 9;
   background: var(--sky-blue);
+  touch-action: none;
+  outline-offset: 4px;
+}
+
+canvas:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--player-highlight);
+  outline-offset: 3px;
 }
 
 .start-screen {
@@ -347,6 +356,20 @@ canvas {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .status-dot,
+  .progress-fill {
+    animation: none;
+  }
 }
 
 @media (max-width: 640px) {

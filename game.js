@@ -18,6 +18,12 @@ const progressBar = document.getElementById("level-progress");
 const progressFill = progressBar ? progressBar.querySelector(".progress-fill") : null;
 const objectiveDisplay = document.querySelector(".level-info dd");
 const pressedKeys = new Set();
+const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+let reducedMotion = reducedMotionQuery.matches;
+
+reducedMotionQuery.addEventListener("change", (event) => {
+  reducedMotion = event.matches;
+});
 
 const WORLD = Object.freeze({
   width: 960,
@@ -64,12 +70,15 @@ function setOverlay({
   startScreen.hidden = false;
   startScreen.dataset.state = gameState.status;
   startScreen.setAttribute("aria-hidden", "false");
+  canvas.setAttribute("aria-describedby", "start-description");
   startButton.focus();
 }
 
 function hideOverlay() {
   startScreen.hidden = true;
   startScreen.setAttribute("aria-hidden", "true");
+  startButton.blur();
+  canvas.removeAttribute("aria-describedby");
   canvas.focus();
 }
 
@@ -306,6 +315,11 @@ function spawnParticles(x, y, colors, count, speed = 120) {
 }
 
 function updateEffects(deltaTime) {
+  if (reducedMotion) {
+    effects.length = 0;
+    return;
+  }
+
   for (let index = effects.length - 1; index >= 0; index -= 1) {
     const effect = effects[index];
     effect.life -= deltaTime;
@@ -333,6 +347,11 @@ function drawEffects() {
 }
 
 function updateSwingTrail(deltaTime) {
+  if (reducedMotion) {
+    swingTrail.length = 0;
+    return;
+  }
+
   if (player.ropeAttached) {
     swingTrail.push({
       x: player.position.x + player.width / 2,
@@ -565,9 +584,11 @@ function updateRopeStatus(label) {
 
 function canvasPoint(event) {
   const bounds = canvas.getBoundingClientRect();
+  const scaleX = WORLD.width / bounds.width;
+  const scaleY = WORLD.height / bounds.height;
   return {
-    x: (event.clientX - bounds.left) * (WORLD.width / bounds.width),
-    y: (event.clientY - bounds.top) * (WORLD.height / bounds.height),
+    x: (event.clientX - bounds.left) * scaleX,
+    y: (event.clientY - bounds.top) * scaleY,
   };
 }
 
@@ -693,16 +714,26 @@ function resolvePlatformCollisions(previousBottom) {
 
   player.grounded = false;
 
+  const playerBottomBefore = previousBottom;
+  const descending = player.velocity.y >= 0;
+
   for (const platform of level.platforms) {
     const overlapsHorizontally =
       playerRight > platform.x &&
       player.position.x < platform.x + platform.width;
     const crossedTop =
-      previousBottom <= platform.y &&
+      playerBottomBefore <= platform.y &&
       playerBottom >= platform.y;
-    const descending = player.velocity.y >= 0;
 
-    if (overlapsHorizontally && crossedTop && descending) {
+    const withinPlatformDepth =
+      playerBottom >= platform.y &&
+      playerBottomBefore <= platform.y + platform.height;
+
+    if (
+      overlapsHorizontally &&
+      descending &&
+      (crossedTop || withinPlatformDepth)
+    ) {
       player.position.y = platform.y - player.height;
       player.velocity.y = 0;
       player.grounded = true;
@@ -827,6 +858,10 @@ function update(deltaTime) {
     return;
   }
 
+  const fixedStep = 1 / 120;
+  const steps = Math.max(1, Math.ceil(deltaTime / fixedStep));
+  const stepDelta = deltaTime / steps;
+
   gameState.elapsedTime += deltaTime;
   player.animationTime += deltaTime;
   player.ropeFeedback = Math.max(0, player.ropeFeedback - deltaTime);
@@ -837,19 +872,23 @@ function update(deltaTime) {
 
   const previousBottom = player.position.y + player.height;
   const previousCenterX = player.position.x + player.width / 2;
-  if (!player.ropeAttached) {
-    applyHorizontalMovement(deltaTime);
+
+  for (let step = 0; step < steps; step += 1) {
+    if (!player.ropeAttached) {
+      applyHorizontalMovement(stepDelta);
+    }
+
+    player.position.x += player.velocity.x * stepDelta;
+    player.velocity.y += PHYSICS.gravity * stepDelta;
+    player.velocity.y = Math.min(player.velocity.y, PHYSICS.maxFallSpeed);
+    player.position.y += player.velocity.y * stepDelta;
+
+    applySwingMovement(stepDelta);
+    applyRopeConstraint();
+    resolvePlatformCollisions(previousBottom);
+    resolveBlockerCollisions();
   }
 
-  player.position.x += player.velocity.x * deltaTime;
-  player.velocity.y += PHYSICS.gravity * deltaTime;
-  player.velocity.y = Math.min(player.velocity.y, PHYSICS.maxFallSpeed);
-  player.position.y += player.velocity.y * deltaTime;
-
-  applySwingMovement(deltaTime);
-  applyRopeConstraint();
-  resolvePlatformCollisions(previousBottom);
-  resolveBlockerCollisions();
   checkGapCrossings(previousCenterX);
   checkLevelCompletion();
 }
