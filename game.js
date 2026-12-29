@@ -4,6 +4,14 @@ const startScreen = document.getElementById("start-screen");
 const startButton = document.getElementById("start-button");
 const ropeStatus = document.getElementById("rope-status");
 const scoreDisplay = document.getElementById("score");
+const levelDisplay = document.getElementById("level");
+const timerDisplay = document.getElementById("timer");
+const livesDisplay = document.getElementById("lives");
+const levelTitle = document.getElementById("level-title");
+const progressText = document.getElementById("progress-text");
+const progressBar = document.getElementById("level-progress");
+const progressFill = progressBar ? progressBar.querySelector(".progress-fill") : null;
+const objectiveDisplay = document.querySelector(".level-info dd");
 const pressedKeys = new Set();
 
 const WORLD = Object.freeze({
@@ -39,6 +47,54 @@ const SCORE = Object.freeze({
 function updateScoreDisplay() {
   if (scoreDisplay) {
     scoreDisplay.textContent = String(Math.max(0, gameState.score)).padStart(4, "0");
+  }
+}
+
+function formatTime(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = Math.floor(seconds % 60);
+  return `${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
+}
+
+function updateHud() {
+  const level = LEVELS[gameState.level - 1];
+  const centerX = player.position.x + player.width / 2;
+  const levelStart = level.spawn.x;
+  const levelEnd = level.finish.x + level.finish.width;
+  const progress = Math.max(
+    0,
+    Math.min(100, ((centerX - levelStart) / (levelEnd - levelStart)) * 100)
+  );
+  const completedCount = gameState.completedGaps.size;
+  const objective = gameState.status === "complete"
+    ? "Level complete!"
+    : player.ropeAttached
+      ? "Swing toward the next landing platform"
+      : `${completedCount}/${level.gaps.length} gaps crossed`;
+
+  if (levelDisplay) {
+    levelDisplay.textContent = `${gameState.level} / ${LEVELS.length}`;
+  }
+  if (timerDisplay) {
+    timerDisplay.textContent = formatTime(gameState.elapsedTime);
+  }
+  if (livesDisplay) {
+    livesDisplay.textContent = String(gameState.lives);
+  }
+  if (levelTitle) {
+    levelTitle.textContent = `Level ${gameState.level} - ${level.name}`;
+  }
+  if (progressText) {
+    progressText.textContent = `${Math.round(progress)}%`;
+  }
+  if (progressBar) {
+    progressBar.setAttribute("aria-valuenow", String(Math.round(progress)));
+  }
+  if (progressFill) {
+    progressFill.style.width = `${progress}%`;
+  }
+  if (objectiveDisplay) {
+    objectiveDisplay.textContent = objective;
   }
 }
 
@@ -621,6 +677,7 @@ function checkLevelCompletion() {
   ) {
     awardPoints(SCORE.levelCompletion);
     gameState.status = "complete";
+    updateRopeStatus("Complete");
   }
 }
 
@@ -1063,6 +1120,7 @@ function gameLoop(timestamp) {
 
   update(gameState.deltaTime);
   render();
+  updateHud();
   requestAnimationFrame(gameLoop);
 }
 
@@ -1070,6 +1128,9 @@ function startGame() {
   gameState.status = "running";
   gameState.lastTimestamp = null;
   loadLevel(gameState.level - 1);
+  updateScoreDisplay();
+  updateRopeStatus("Ready");
+  updateHud();
   startScreen.hidden = true;
   canvas.focus();
 }
