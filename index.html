@@ -53,10 +53,17 @@
 
         <section class="start-screen" id="start-screen" aria-labelledby="start-title">
           <div class="start-screen-content">
-            <p class="eyebrow">Ready to swing?</p>
-            <h2 id="start-title">Reach the next platform</h2>
-            <p>Use the arrow keys or A/D to move and press Space to use your rope.</p>
-            <button id="start-button" type="button">Start Game</button>
+            <p class="eyebrow">Welcome to</p>
+            <h2 id="start-title" class="start-screen-title">Rope Swing</h2>
+            <p class="start-tagline">Build momentum and swing across every gap.</p>
+            <ul class="game-instructions" aria-label="Gameplay instructions">
+              <li><kbd>A</kbd> / <kbd>D</kbd> or arrow keys to move</li>
+              <li><kbd>Space</kbd> to grab or release the rope</li>
+              <li>Reach the finish platform to complete the level</li>
+            </ul>
+            <button id="start-button" class="play-button" type="button">
+              <span aria-hidden="true">&#9654;</span> Play Game
+            </button>
           </div>
         </section>
       </div>

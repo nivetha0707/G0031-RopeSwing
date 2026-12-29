@@ -211,20 +211,52 @@ canvas {
   max-width: 34rem;
 }
 
-.start-screen h2 {
+.start-screen-title {
   margin: 0.25rem 0;
   font-size: clamp(1.75rem, 6vw, 3.5rem);
+  color: var(--forest-green-dark);
+  text-shadow: 2px 2px 0 var(--player-highlight);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-.start-screen p {
+.start-tagline {
   margin: 0.75rem 0;
   color: var(--ink);
 }
 
-.start-screen button {
+.game-instructions {
+  display: grid;
+  gap: 0.45rem;
+  margin: 1rem auto;
+  padding: 0.85rem 1rem;
+  border: 2px solid var(--forest-green);
+  border-radius: 0.75rem;
+  background: rgb(248 250 252 / 72%);
+  color: var(--ink);
+  font-size: 0.9rem;
+  list-style: none;
+  text-align: left;
+}
+
+.game-instructions kbd {
+  display: inline-block;
+  min-width: 1.75rem;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid var(--rope-brown);
+  border-bottom-width: 3px;
+  border-radius: 0.25rem;
+  background: var(--paper);
+  color: var(--rope-brown);
+  font-family: inherit;
+  font-weight: 800;
+  text-align: center;
+}
+
+.play-button {
   margin-top: 0.75rem;
   padding: 0.75rem 1.25rem;
-  border: 0;
+  border: 2px solid var(--rope-brown);
   border-radius: 999px;
   background: var(--player-highlight);
   color: var(--ink);
@@ -234,8 +266,8 @@ canvas {
   box-shadow: 0 0.35rem 0 var(--rope-brown);
 }
 
-.start-screen button:hover,
-.start-screen button:focus-visible {
+.play-button:hover,
+.play-button:focus-visible {
   background: var(--player-highlight-light);
   outline: 3px solid var(--rope-brown);
   outline-offset: 3px;
@@ -321,6 +353,18 @@ canvas {
     flex-direction: column;
   }
 
+  .game-shell {
+    padding: 0.5rem;
+  }
+
+  .game-header {
+    margin-bottom: 0.75rem;
+  }
+
+  .game-header p:not(.eyebrow) {
+    display: none;
+  }
+
   .hud-panel {
     align-items: stretch;
     flex-direction: column;
@@ -335,7 +379,45 @@ canvas {
     width: 100%;
   }
 
+  .start-screen {
+    padding: 0.75rem;
+  }
+
+  .start-screen-content {
+    max-width: 100%;
+  }
+
+  .start-screen-title {
+    font-size: clamp(1.35rem, 8vw, 2.25rem);
+  }
+
+  .start-tagline {
+    display: none;
+  }
+
+  .game-instructions {
+    gap: 0.25rem;
+    margin: 0.5rem auto;
+    padding: 0.5rem;
+    font-size: 0.72rem;
+  }
+
+  .play-button {
+    margin-top: 0.35rem;
+    padding: 0.55rem 1rem;
+  }
+
   .game-footer {
     gap: 0.25rem;
+  }
+}
+
+@media (min-width: 641px) {
+  .start-screen-content {
+    padding: 1.5rem;
+  }
+
+  .game-instructions {
+    max-width: 27rem;
   }
 }
