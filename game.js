@@ -41,6 +41,11 @@ const LEVELS = Object.freeze([
     name: "First Swing",
     spawn: Object.freeze({ x: 90, y: 420 }),
     finish: Object.freeze({ x: 860, y: 410, width: 70, height: 60 }),
+    gaps: Object.freeze([
+      Object.freeze({ start: 280, end: 360, floor: 470 }),
+      Object.freeze({ start: 530, end: 610, floor: 470 }),
+      Object.freeze({ start: 730, end: 860, floor: 470 }),
+    ]),
     platforms: Object.freeze([
       Object.freeze({ x: 40, y: 470, width: 240, height: 30 }),
       Object.freeze({ x: 360, y: 410, width: 170, height: 30 }),
@@ -57,6 +62,12 @@ const LEVELS = Object.freeze([
     name: "The Longer Swing",
     spawn: Object.freeze({ x: 70, y: 420 }),
     finish: Object.freeze({ x: 875, y: 370, width: 55, height: 100 }),
+    gaps: Object.freeze([
+      Object.freeze({ start: 210, end: 290, floor: 470 }),
+      Object.freeze({ start: 400, end: 480, floor: 470 }),
+      Object.freeze({ start: 620, end: 700, floor: 470 }),
+      Object.freeze({ start: 800, end: 875, floor: 470 }),
+    ]),
     platforms: Object.freeze([
       Object.freeze({ x: 30, y: 470, width: 180, height: 30 }),
       Object.freeze({ x: 290, y: 430, width: 110, height: 30 }),
@@ -91,12 +102,112 @@ function loadLevel(levelIndex) {
   gameState.level = levelIndex + 1;
 }
 
+function resolvePlatformCollisions(previousBottom) {
+  const level = LEVELS[gameState.level - 1];
+  const playerBottom = player.position.y + player.height;
+  const playerRight = player.position.x + player.width;
+
+  player.grounded = false;
+
+  for (const platform of level.platforms) {
+    const overlapsHorizontally =
+      playerRight > platform.x &&
+      player.position.x < platform.x + platform.width;
+    const crossedTop =
+      previousBottom <= platform.y &&
+      playerBottom >= platform.y;
+    const descending = player.velocity.y >= 0;
+
+    if (overlapsHorizontally && crossedTop && descending) {
+      player.position.y = platform.y - player.height;
+      player.velocity.y = 0;
+      player.grounded = true;
+      break;
+    }
+  }
+
+  player.position.x = Math.max(
+    PHYSICS.collisionBounds.left,
+    Math.min(
+      player.position.x,
+      PHYSICS.collisionBounds.right - player.width
+    )
+  );
+
+  if (player.position.y < PHYSICS.collisionBounds.top) {
+    player.position.y = PHYSICS.collisionBounds.top;
+    player.velocity.y = 0;
+  }
+
+  if (playerBottom > PHYSICS.collisionBounds.bottom) {
+    player.position.y =
+      PHYSICS.collisionBounds.bottom - player.height;
+    player.velocity.y = 0;
+    player.grounded = true;
+  }
+}
+
 function update(deltaTime) {
   if (gameState.status !== "running") {
     return;
   }
 
   gameState.elapsedTime += deltaTime;
+  const previousBottom = player.position.y + player.height;
+  player.velocity.y += PHYSICS.gravity * deltaTime;
+  player.position.y += player.velocity.y * deltaTime;
+  resolvePlatformCollisions(previousBottom);
+}
+
+function drawGap(gap) {
+  context.fillStyle = "#3a2f25";
+  context.fillRect(gap.start, gap.floor, gap.end - gap.start, WORLD.height - gap.floor);
+
+  context.strokeStyle = "rgba(139, 90, 43, 0.75)";
+  context.lineWidth = 3;
+  context.setLineDash([8, 8]);
+  context.beginPath();
+  context.moveTo(gap.start, gap.floor);
+  context.lineTo(gap.end, gap.floor);
+  context.stroke();
+  context.setLineDash([]);
+}
+
+function drawPlatform(platform) {
+  context.fillStyle = "#145a32";
+  context.fillRect(platform.x, platform.y, platform.width, platform.height);
+
+  context.fillStyle = "#228b22";
+  context.fillRect(platform.x, platform.y, platform.width, 8);
+
+  context.fillStyle = "#5cb85c";
+  context.fillRect(platform.x + 4, platform.y + 4, platform.width - 8, 4);
+
+  context.strokeStyle = "#8b5a2b";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(platform.x + 12, platform.y + platform.height);
+  context.lineTo(platform.x + 12, WORLD.height);
+  context.moveTo(platform.x + platform.width - 12, platform.y + platform.height);
+  context.lineTo(platform.x + platform.width - 12, WORLD.height);
+  context.stroke();
+}
+
+function drawPlatforms(level) {
+  for (const gap of level.gaps) {
+    drawGap(gap);
+  }
+  for (const platform of level.platforms) {
+    drawPlatform(platform);
+  }
+
+  context.fillStyle = "#ffd447";
+  context.fillRect(
+    level.finish.x,
+    level.finish.y,
+    level.finish.width,
+    level.finish.height
+  );
 }
 
 function drawSky() {
@@ -195,16 +306,7 @@ function drawBackground(time) {
 function render() {
   context.clearRect(0, 0, WORLD.width, WORLD.height);
   drawBackground(gameState.elapsedTime);
-
-  context.fillStyle = "#228b22";
-  for (const platform of LEVELS[gameState.level - 1].platforms) {
-    context.fillRect(
-      platform.x,
-      platform.y,
-      platform.width,
-      platform.height
-    );
-  }
+  drawPlatforms(LEVELS[gameState.level - 1]);
 
   context.fillStyle = "#ffd447";
   context.beginPath();
