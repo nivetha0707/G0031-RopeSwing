@@ -29,6 +29,11 @@ const PHYSICS = Object.freeze({
   ropeLength: 180,
   ropeDamping: 0.999,
   ropeSwingAcceleration: 220,
+  groundAcceleration: 1600,
+  airAcceleration: 780,
+  groundDrag: 1100,
+  airDrag: 180,
+  maxFallSpeed: 760,
   horizontalAcceleration: 1500,
   horizontalDrag: 900,
   maxHorizontalSpeed: 280,
@@ -255,6 +260,34 @@ function applySwingMovement(deltaTime) {
   }
 }
 
+function applyHorizontalMovement(deltaTime) {
+  const movingLeft = pressedKeys.has("ArrowLeft") || pressedKeys.has("KeyA");
+  const movingRight = pressedKeys.has("ArrowRight") || pressedKeys.has("KeyD");
+  const direction = Number(movingRight) - Number(movingLeft);
+  const acceleration = player.grounded
+    ? PHYSICS.groundAcceleration
+    : PHYSICS.airAcceleration;
+  const drag = player.grounded ? PHYSICS.groundDrag : PHYSICS.airDrag;
+
+  if (direction !== 0) {
+    player.facing = direction;
+    player.velocity.x += direction * acceleration * deltaTime;
+  } else if (Math.abs(player.velocity.x) > 1) {
+    const dragAmount = drag * deltaTime;
+    player.velocity.x -= Math.sign(player.velocity.x) * Math.min(
+      Math.abs(player.velocity.x),
+      dragAmount
+    );
+  } else {
+    player.velocity.x = 0;
+  }
+
+  player.velocity.x = Math.max(
+    -PHYSICS.maxHorizontalSpeed,
+    Math.min(PHYSICS.maxHorizontalSpeed, player.velocity.x)
+  );
+}
+
 function resolvePlatformCollisions(previousBottom) {
   const level = LEVELS[gameState.level - 1];
   const playerBottom = player.position.y + player.height;
@@ -309,20 +342,14 @@ function update(deltaTime) {
   player.animationTime += deltaTime;
   player.ropeFeedback = Math.max(0, player.ropeFeedback - deltaTime);
 
-  const movingLeft = pressedKeys.has("ArrowLeft") || pressedKeys.has("KeyA");
-  const movingRight = pressedKeys.has("ArrowRight") || pressedKeys.has("KeyD");
-  const direction = Number(movingRight) - Number(movingLeft);
-
-  if (direction !== 0) {
-    player.facing = direction;
-    player.velocity.x = direction * PHYSICS.maxHorizontalSpeed;
-  } else {
-    player.velocity.x = 0;
+  const previousBottom = player.position.y + player.height;
+  if (!player.ropeAttached) {
+    applyHorizontalMovement(deltaTime);
   }
 
-  const previousBottom = player.position.y + player.height;
   player.position.x += player.velocity.x * deltaTime;
   player.velocity.y += PHYSICS.gravity * deltaTime;
+  player.velocity.y = Math.min(player.velocity.y, PHYSICS.maxFallSpeed);
   player.position.y += player.velocity.y * deltaTime;
 
   applySwingMovement(deltaTime);
@@ -696,7 +723,7 @@ canvas.tabIndex = 0;
 
 window.addEventListener("keydown", (event) => {
   if (
-    ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyA", "KeyD", "Space"].includes(
+    ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyA", "KeyD", "KeyW", "Space"].includes(
       event.code
     )
   ) {
@@ -705,10 +732,6 @@ window.addEventListener("keydown", (event) => {
 
   pressedKeys.add(event.code);
 
-  if (event.code === "Space" && !event.repeat) {
-    toggleRope();
-  }
-
   if ((event.code === "KeyR" || event.code === "Escape") && !event.repeat) {
     if (player.ropeAttached) {
       toggleRope();
@@ -716,12 +739,19 @@ window.addEventListener("keydown", (event) => {
   }
 
   if (
-    (event.code === "ArrowUp" || event.code === "KeyW") &&
+    event.code === "Space" &&
     player.grounded &&
     !event.repeat
   ) {
     player.velocity.y = -PHYSICS.jumpStrength;
     player.grounded = false;
+  }
+
+  if (
+    event.code === "KeyE" &&
+    !event.repeat
+  ) {
+    toggleRope();
   }
 });
 
