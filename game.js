@@ -3,6 +3,7 @@ const context = canvas.getContext("2d");
 const startScreen = document.getElementById("start-screen");
 const startButton = document.getElementById("start-button");
 const ropeStatus = document.getElementById("rope-status");
+const scoreDisplay = document.getElementById("score");
 const pressedKeys = new Set();
 
 const WORLD = Object.freeze({
@@ -21,7 +22,30 @@ const gameState = {
   score: 0,
   level: 1,
   lives: 3,
+  completedGaps: new Set(),
+  failedAttempts: 0,
 };
+
+const SCORE = Object.freeze({
+  ropeAttachment: 50,
+  gapCrossing: 100,
+  safeLanding: 25,
+  levelCompletion: 500,
+  fallPenalty: 100,
+  failedAttemptPenalty: 25,
+  missedObjectivePenalty: 50,
+});
+
+function updateScoreDisplay() {
+  if (scoreDisplay) {
+    scoreDisplay.textContent = String(Math.max(0, gameState.score)).padStart(4, "0");
+  }
+}
+
+function awardPoints(points) {
+  gameState.score = Math.max(0, gameState.score + points);
+  updateScoreDisplay();
+}
 
 const PHYSICS = Object.freeze({
   gravity: 1350,
@@ -126,6 +150,7 @@ function loadLevel(levelIndex) {
   player.ropeFeedback = 0;
   player.landingSquash = 0;
   gameState.level = levelIndex + 1;
+  gameState.completedGaps.clear();
 }
 
 function getLevelAnchors() {
@@ -194,6 +219,7 @@ function toggleRope() {
     player.velocity.y = Math.min(releaseVelocity.y - 45, -30);
     player.ropeFeedback = 0.35;
     updateRopeStatus("Released");
+    awardPoints(SCORE.missedObjectivePenalty);
     return;
   }
 
@@ -204,6 +230,7 @@ function toggleRope() {
     player.velocity.y *= 0.92;
     player.ropeFeedback = 0.5;
     updateRopeStatus("Attached");
+    awardPoints(SCORE.ropeAttachment);
   }
 }
 
@@ -245,6 +272,7 @@ function attachRopeFromPointer(point) {
   if (distance > PHYSICS.ropeLength) {
     updateRopeStatus("Out of range");
     player.ropeFeedback = 0.25;
+    awardPoints(-SCORE.failedAttemptPenalty);
     return;
   }
 
@@ -252,6 +280,7 @@ function attachRopeFromPointer(point) {
   player.ropeAttached = true;
   player.ropeFeedback = 0.5;
   updateRopeStatus("Attached");
+  awardPoints(SCORE.ropeAttachment);
 }
 
 function applyRopeConstraint() {
@@ -356,6 +385,7 @@ function resolvePlatformCollisions(previousBottom) {
       player.grounded = true;
       if (!wasGrounded) {
         player.landingSquash = 0.18;
+        awardPoints(SCORE.safeLanding);
       }
       break;
     }
@@ -398,6 +428,8 @@ function resolveBlockerCollisions() {
 }
 
 function handleFall() {
+  awardPoints(-SCORE.fallPenalty);
+  gameState.failedAttempts += 1;
   gameState.lives -= 1;
 
   if (gameState.lives <= 0) {
@@ -406,6 +438,39 @@ function handleFall() {
 
   loadLevel(gameState.level - 1);
   updateRopeStatus("Ready");
+}
+
+function checkGapCrossings(previousCenterX) {
+  const level = LEVELS[gameState.level - 1];
+  const centerX = player.position.x + player.width / 2;
+
+  level.gaps.forEach((gap, index) => {
+    const crossedGap =
+      previousCenterX <= gap.start &&
+      centerX >= gap.end &&
+      !gameState.completedGaps.has(index);
+
+    if (crossedGap) {
+      gameState.completedGaps.add(index);
+      awardPoints(SCORE.gapCrossing);
+    }
+  });
+}
+
+function checkLevelCompletion() {
+  const level = LEVELS[gameState.level - 1];
+  const centerX = player.position.x + player.width / 2;
+  const bottom = player.position.y + player.height;
+
+  if (
+    centerX >= level.finish.x &&
+    centerX <= level.finish.x + level.finish.width &&
+    bottom >= level.finish.y &&
+    bottom <= level.finish.y + level.finish.height
+  ) {
+    awardPoints(SCORE.levelCompletion);
+    gameState.status = "complete";
+  }
 }
 
 function update(deltaTime) {
@@ -419,6 +484,7 @@ function update(deltaTime) {
   player.landingSquash = Math.max(0, player.landingSquash - deltaTime);
 
   const previousBottom = player.position.y + player.height;
+  const previousCenterX = player.position.x + player.width / 2;
   if (!player.ropeAttached) {
     applyHorizontalMovement(deltaTime);
   }
@@ -432,6 +498,8 @@ function update(deltaTime) {
   applyRopeConstraint();
   resolvePlatformCollisions(previousBottom);
   resolveBlockerCollisions();
+  checkGapCrossings(previousCenterX);
+  checkLevelCompletion();
 }
 
 function getPlayerPose() {
